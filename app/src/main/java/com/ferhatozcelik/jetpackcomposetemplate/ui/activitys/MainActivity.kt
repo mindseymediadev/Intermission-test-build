@@ -1,4 +1,4 @@
-package com.ferhatozcelik.jetpackcomposetemplate.ui.activitys
+       package com.ferhatozcelik.jetpackcomposetemplate.ui.activitys
 
 import android.content.Context
 import android.content.Intent
@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +31,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -169,11 +171,14 @@ fun IntermissionScreen(
     onOpenIntro: () -> Unit
 ) {
     val context = LocalContext.current
+    var refreshKey by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var todayVideo by remember { mutableStateOf<DailyVideo?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(refreshKey) {
+        isLoading = true
+        errorMessage = null
         try {
             val video = withContext(Dispatchers.IO) {
                 val rawJson = URL(SCHEDULE_URL).readText()
@@ -217,23 +222,33 @@ fun IntermissionScreen(
                 CircularProgressIndicator()
             }
             errorMessage != null -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = errorMessage!!,
                         color = MaterialTheme.colorScheme.error
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = { refreshKey++ }) {
+                        Text("Refresh")
+                    }
                     TextButton(onClick = onOpenIntro) {
                         Text("About Intermission")
                     }
                 }
             }
             todayVideo == null -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     IntermissionHeader()
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text("No video scheduled for today yet.")
-                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = { refreshKey++ }) {
+                        Text("Refresh")
+                    }
                     TextButton(onClick = onOpenIntro) {
                         Text("About Intermission")
                     }
@@ -264,7 +279,7 @@ fun IntermissionScreen(
                         text = video.summary,
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url))
@@ -273,6 +288,34 @@ fun IntermissionScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Watch on YouTube")
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "Today's Intermission: ${video.title} by ${video.creator} - ${video.url}"
+                                    )
+                                }
+                                context.startActivity(
+                                    Intent.createChooser(shareIntent, "Share today's video")
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Share")
+                        }
+                        OutlinedButton(
+                            onClick = { refreshKey++ },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Refresh")
+                        }
                     }
                     TextButton(
                         onClick = onOpenIntro,
@@ -285,3 +328,4 @@ fun IntermissionScreen(
         }
     }
 }
+                
