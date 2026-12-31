@@ -1,25 +1,36 @@
 package com.ferhatozcelik.jetpackcomposetemplate.ui.activitys
 
+import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,9 +38,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -46,8 +59,20 @@ data class DailyVideo(
     val creator: String,
     val durationSeconds: Int,
     val summary: String,
-    val url: String
+    val url: String,
+    val youtubeId: String
 )
+
+private fun extractYouTubeId(url: String): String {
+    val uri = Uri.parse(url)
+    uri.getQueryParameter("v")?.takeIf { it.isNotBlank() }?.let { return it }
+    val segments = uri.pathSegments.orEmpty()
+    if (segments.isNotEmpty()) {
+        val last = segments.last()
+        if (last.isNotBlank() && last != "watch") return last
+    }
+    return url
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +85,84 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun YouTubeEmbedPlayer(
+    youtubeId: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    val webView = remember(youtubeId) {
+        WebView(context).apply {
+            setBackgroundColor(Color.BLACK)
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+
+            val html = """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <style>
+                        html, body {
+                            margin: 0;
+                            padding: 0;
+                            background: #000;
+                            width: 100%;
+                            height: 100%;
+                            overflow: hidden;
+                        }
+                        iframe {
+                            width: 100%;
+                            height: 100%;
+                            border: 0;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <iframe
+                        src="https://www.youtube-nocookie.com/embed/$youtubeId?playsinline=1&rel=0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen>
+                    </iframe>
+                </body>
+                </html>
+            """.trimIndent()
+
+            loadDataWithBaseURL(
+                "https://www.youtube-nocookie.com",
+                html,
+                "text/html",
+                "utf-8",
+                null
+            )
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.destroy()
+        }
+    }
+
+    AndroidView(
+        factory = { webView },
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(16.dp))
+    )
 }
 
 @Composable
@@ -81,13 +184,16 @@ fun IntermissionScreen() {
                 for (i in 0 until entries.length()) {
                     val obj = entries.getJSONObject(i)
                     if (obj.optString("date") == today) {
+                        val url = obj.getString("url")
+                        val youtubeId = obj.optString("youtube_id").ifBlank { extractYouTubeId(url) }
                         found = DailyVideo(
                             date = obj.getString("date"),
                             title = obj.getString("title"),
                             creator = obj.getString("creator"),
                             durationSeconds = obj.getInt("duration_seconds"),
                             summary = obj.getString("summary"),
-                            url = obj.getString("url")
+                            url = url,
+                            youtubeId = youtubeId
                         )
                         break
                     }
@@ -134,9 +240,12 @@ fun IntermissionScreen() {
                 val minutes = video.durationSeconds / 60
                 val seconds = video.durationSeconds % 60
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    YouTubeEmbedPlayer(youtubeId = video.youtubeId)
                     Text(
                         text = "Intermission • ${video.date}",
                         style = MaterialTheme.typography.labelLarge,
@@ -156,8 +265,8 @@ fun IntermissionScreen() {
                         text = video.summary,
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
                         onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url))
                             context.startActivity(intent)
