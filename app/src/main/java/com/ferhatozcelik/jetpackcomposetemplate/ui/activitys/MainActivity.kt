@@ -1,36 +1,33 @@
 package com.ferhatozcelik.jetpackcomposetemplate.ui.activitys
 
-import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import com.ferhatozcelik.jetpackcomposetemplate.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -53,120 +51,123 @@ import java.time.ZoneId
 private const val SCHEDULE_URL =
     "https://raw.githubusercontent.com/mindseymediadev/Intermission-videos-test/refs/heads/main/intermission_daily_videos%20(1).json"
 
+private const val PREFS_NAME = "intermission_prefs"
+private const val KEY_HAS_SEEN_INTRO = "has_seen_intro"
+
 data class DailyVideo(
     val date: String,
     val title: String,
     val creator: String,
     val durationSeconds: Int,
     val summary: String,
-    val url: String,
-    val youtubeId: String
+    val url: String
 )
-
-private fun extractYouTubeId(url: String): String {
-    val uri = Uri.parse(url)
-    uri.getQueryParameter("v")?.takeIf { it.isNotBlank() }?.let { return it }
-    val segments = uri.pathSegments.orEmpty()
-    if (segments.isNotEmpty()) {
-        val last = segments.last()
-        if (last.isNotBlank() && last != "watch") return last
-    }
-    return url
-}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    IntermissionScreen()
+                    var showIntro by remember {
+                        mutableStateOf(!prefs.getBoolean(KEY_HAS_SEEN_INTRO, false))
+                    }
+
+                    if (showIntro) {
+                        IntroScreen(
+                            onContinue = {
+                                prefs.edit().putBoolean(KEY_HAS_SEEN_INTRO, true).apply()
+                                showIntro = false
+                            }
+                        )
+                    } else {
+                        IntermissionScreen(
+                            onOpenIntro = { showIntro = true }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun YouTubeEmbedPlayer(
-    youtubeId: String,
+private fun IntermissionHeader(
+    subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-
-    val webView = remember(youtubeId) {
-        WebView(context).apply {
-            setBackgroundColor(Color.BLACK)
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                mediaPlaybackRequiresUserGesture = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            }
-
-            val html = """
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <style>
-                        html, body {
-                            margin: 0;
-                            padding: 0;
-                            background: #000;
-                            width: 100%;
-                            height: 100%;
-                            overflow: hidden;
-                        }
-                        iframe {
-                            width: 100%;
-                            height: 100%;
-                            border: 0;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <iframe
-                        src="https://www.youtube-nocookie.com/embed/$youtubeId?playsinline=1&rel=0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowfullscreen>
-                    </iframe>
-                </body>
-                </html>
-            """.trimIndent()
-
-            loadDataWithBaseURL(
-                "https://www.youtube-nocookie.com",
-                html,
-                "text/html",
-                "utf-8",
-                null
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Image(
+            painter = painterResource(id = R.mipmap.ic_launcher),
+            contentDescription = "Intermission logo",
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+        )
+        Column {
+            Text(
+                text = "Intermission",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
             )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.destroy()
-        }
-    }
-
-    AndroidView(
-        factory = { webView },
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(16.dp))
-    )
 }
 
 @Composable
-fun IntermissionScreen() {
+fun IntroScreen(
+    onContinue: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Spacer(modifier = Modifier.height(12.dp))
+            IntermissionHeader(subtitle = "One video a day")
+            Text(
+                text = "Welcome to Intermission.",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Intermission is a break from endless scrolling and the usual algorithm rabbit holes. Every day, it gives you one hand-picked video worth your time, along with who made it, how long it is, and a quick rundown of what it's about. Watch it, close the app, and come back tomorrow for the next one.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Button(
+            onClick = onContinue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp)
+        ) {
+            Text("See today's video")
+        }
+    }
+}
+
+@Composable
+fun IntermissionScreen(
+    onOpenIntro: () -> Unit
+) {
     val context = LocalContext.current
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -184,16 +185,13 @@ fun IntermissionScreen() {
                 for (i in 0 until entries.length()) {
                     val obj = entries.getJSONObject(i)
                     if (obj.optString("date") == today) {
-                        val url = obj.getString("url")
-                        val youtubeId = obj.optString("youtube_id").ifBlank { extractYouTubeId(url) }
                         found = DailyVideo(
                             date = obj.getString("date"),
                             title = obj.getString("title"),
                             creator = obj.getString("creator"),
                             durationSeconds = obj.getInt("duration_seconds"),
                             summary = obj.getString("summary"),
-                            url = url,
-                            youtubeId = youtubeId
+                            url = obj.getString("url")
                         )
                         break
                     }
@@ -219,20 +217,26 @@ fun IntermissionScreen() {
                 CircularProgressIndicator()
             }
             errorMessage != null -> {
-                Text(
-                    text = errorMessage!!,
-                    color = MaterialTheme.colorScheme.error
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = errorMessage!!,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = onOpenIntro) {
+                        Text("About Intermission")
+                    }
+                }
             }
             todayVideo == null -> {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Intermission",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    IntermissionHeader()
                     Spacer(modifier = Modifier.height(12.dp))
                     Text("No video scheduled for today yet.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(onClick = onOpenIntro) {
+                        Text("About Intermission")
+                    }
                 }
             }
             else -> {
@@ -245,12 +249,7 @@ fun IntermissionScreen() {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    YouTubeEmbedPlayer(youtubeId = video.youtubeId)
-                    Text(
-                        text = "Intermission • ${video.date}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    IntermissionHeader(subtitle = video.date)
                     Text(
                         text = video.title,
                         style = MaterialTheme.typography.headlineSmall,
@@ -265,8 +264,8 @@ fun IntermissionScreen() {
                         text = video.summary,
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
                         onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url))
                             context.startActivity(intent)
@@ -274,6 +273,12 @@ fun IntermissionScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Watch on YouTube")
+                    }
+                    TextButton(
+                        onClick = onOpenIntro,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text("About Intermission")
                     }
                 }
             }
