@@ -693,7 +693,7 @@ private fun IntermissionScreen(
             runCatching {
                 val rawJson = URL(SCHEDULE_URL).readText()
                 val root = JSONObject(rawJson)
-                val videosArray = root.getJSONArray("videos")
+                val videosArray = root.getJSONArray("entries")
                 var matched: DailyVideo? = null
 
                 for (i in 0 until videosArray.length()) {
