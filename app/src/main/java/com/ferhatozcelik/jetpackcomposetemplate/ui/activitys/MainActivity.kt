@@ -30,17 +30,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +47,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -78,6 +77,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ferhatozcelik.jetpackcomposetemplate.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
@@ -87,6 +87,7 @@ import java.time.ZonedDateTime
 
 private const val SCHEDULE_URL =
     "https://raw.githubusercontent.com/mindseymediadev/Intermission-videos-test/refs/heads/main/intermission_daily_videos%20(1).json"
+private const val DONATION_URL = "https://ko-fi.com/intermissionapp"
 
 private const val PREFS_NAME = "intermission_prefs"
 private const val KEY_HAS_SEEN_INTRO = "has_seen_intro"
@@ -238,7 +239,6 @@ class DailyIntermissionReceiver : BroadcastReceiver() {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         }
 
-        // Schedule the next 6:00 PM UK alarm
         IntermissionNotifications.scheduleDailySixPm(context)
     }
 }
@@ -433,13 +433,23 @@ private fun YouTubeIframePlayer(
         }
     }
 
-    AndroidView(
-        factory = { webView },
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(12.dp))
-    )
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                shape = RoundedCornerShape(14.dp)
+            )
+    ) {
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
 }
 
 @Composable
@@ -530,7 +540,7 @@ private fun IntermissionHeader(
         ) {
             Image(
                 painter = painterResource(id = R.mipmap.ic_launcher),
-                contentDescription = "Intermission logo",
+                contentDescription = "Intermission",
                 modifier = Modifier
                     .size(32.dp)
                     .clip(RoundedCornerShape(8.dp))
@@ -539,13 +549,13 @@ private fun IntermissionHeader(
                 Text(
                     text = "Intermission",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -557,265 +567,340 @@ private fun IntermissionHeader(
 }
 
 @Composable
-fun IntroScreen(
+private fun IntroScreen(
     onContinue: () -> Unit,
     onOpenThemePicker: () -> Unit
 ) {
     val context = LocalContext.current
 
     Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                IntermissionHeader(
-                    subtitle = "One video a day",
-                    onOpenThemePicker = onOpenThemePicker,
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                )
-            }
-        },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                ) {
-                    Button(
-                        onClick = onContinue,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("See today's video")
-                    }
-                }
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Welcome to Intermission.",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+            IntermissionHeader(
+                subtitle = "About",
+                onOpenThemePicker = onOpenThemePicker
             )
+
             Text(
-                text = "Intermission is a break from endless scrolling and the usual algorithm rabbit holes. Every day, it gives you one hand-picked video worth your time, along with who made it, how long it is, and a quick rundown of what it's about. Watch it, close the app, and come back tomorrow for the next one.",
+                text = "One thoughtful video a day, delivered at 6:00 PM UK time.",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "No feeds, no autoplay queues, and no recommendation loops—just a quiet room to sit down with something worth finishing.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Support Intermission",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "I built Intermission to share thoughtful videos free from endless scrolling and the usual algorithm. Good knowledge shouldn't sit behind a paywall, and I don't want to clutter the app with adverts. If you enjoy using it and want to help keep the lights on, donations are genuinely appreciated.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DONATION_URL))
+                                context.startActivity(intent)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Support on Ko-fi")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Button(
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Enter Intermission")
+            }
+
             Text(
                 text = getAppVersionLabel(context),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
 @Composable
-fun IntermissionScreen(
+private fun IntermissionScreen(
     onOpenIntro: () -> Unit,
     onOpenThemePicker: () -> Unit
 ) {
     val context = LocalContext.current
+    val zone = remember { ZoneId.of("Europe/London") }
+
     var refreshKey by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var todayVideo by remember { mutableStateOf<DailyVideo?>(null) }
 
+    LaunchedEffect(Unit) {
+        var lastDate = LocalDate.now(zone)
+        while (true) {
+            delay(60_000L)
+            val currentDate = LocalDate.now(zone)
+            if (currentDate != lastDate) {
+                lastDate = currentDate
+                todayVideo = null
+                refreshKey++
+            }
+        }
+    }
+
     LaunchedEffect(refreshKey) {
         isLoading = true
         errorMessage = null
-        try {
-            val video = withContext(Dispatchers.IO) {
+        val targetDate = LocalDate.now(zone).toString()
+
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
                 val rawJson = URL(SCHEDULE_URL).readText()
                 val root = JSONObject(rawJson)
-                val entries = root.getJSONArray("entries")
-                val today = LocalDate.now(ZoneId.of("Europe/London")).toString()
+                val videosArray = root.getJSONArray("videos")
+                var matched: DailyVideo? = null
 
-                var found: DailyVideo? = null
-                for (i in 0 until entries.length()) {
-                    val obj = entries.getJSONObject(i)
-                    if (obj.optString("date") == today) {
-                        found = DailyVideo(
-                            date = obj.getString("date"),
-                            title = obj.getString("title"),
-                            creator = obj.getString("creator"),
-                            durationSeconds = obj.getInt("duration_seconds"),
-                            summary = obj.getString("summary"),
-                            url = obj.getString("url")
+                for (i in 0 until videosArray.length()) {
+                    val item = videosArray.getJSONObject(i)
+                    if (item.optString("date") == targetDate) {
+                        matched = DailyVideo(
+                            date = item.optString("date"),
+                            title = item.optString("title"),
+                            creator = item.optString("creator"),
+                            durationSeconds = item.optInt("duration_seconds", 0),
+                            summary = item.optString("summary"),
+                            url = item.optString("url")
                         )
                         break
                     }
                 }
-                found
+                matched
             }
+        }
+
+        result.onSuccess { video ->
             todayVideo = video
-        } catch (e: Exception) {
-            errorMessage = "Could not load today's video: ${e.message}"
-        } finally {
+            isLoading = false
+        }.onFailure { err ->
+            errorMessage = err.message ?: "Unable to load today's schedule."
             isLoading = false
         }
     }
 
     Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                IntermissionHeader(
-                    subtitle = todayVideo?.date,
-                    onOpenThemePicker = onOpenThemePicker,
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                )
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            IntermissionHeader(
+                subtitle = LocalDate.now(zone).toString(),
+                onOpenThemePicker = onOpenThemePicker
+            )
+
             when {
                 isLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                errorMessage != null -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = errorMessage!!,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        OutlinedButton(onClick = { refreshKey++ }) {
-                            Text("Refresh")
-                        }
-                        TextButton(onClick = onOpenIntro) {
-                            Text("About Intermission")
-                        }
-                        Text(
-                            text = getAppVersionLabel(context),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-                todayVideo == null -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("No video scheduled for today yet.")
-                        OutlinedButton(onClick = { refreshKey++ }) {
-                            Text("Refresh")
-                        }
-                        TextButton(onClick = onOpenIntro) {
-                            Text("About Intermission")
-                        }
-                        Text(
-                            text = getAppVersionLabel(context),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-                else -> {
-                    val video = todayVideo!!
-                    val minutes = video.durationSeconds / 60
-                    val seconds = video.durationSeconds % 60
-                    val videoId = remember(video.url) { extractYouTubeId(video.url) }
-
-                    Column(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .aspectRatio(16f / 9f),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (videoId != null) {
-                            YouTubeIframePlayer(videoId = videoId)
-                        }
-                        Text(
-                            text = video.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${video.creator} • ${minutes}m ${seconds}s",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = video.summary,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url))
-                                context.startActivity(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                        CircularProgressIndicator()
+                    }
+                }
+
+                errorMessage != null -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Watch on YouTube")
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Today's Intermission: ${video.title} by ${video.creator} - ${video.url}"
-                                        )
-                                    }
-                                    context.startActivity(
-                                        Intent.createChooser(shareIntent, "Share today's video")
-                                    )
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Share")
-                            }
-                            OutlinedButton(
-                                onClick = { refreshKey++ },
-                                modifier = Modifier.weight(1f)
-                            ) {
+                            Text(
+                                text = "Couldn't load today's video",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = errorMessage ?: "Unknown error",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(onClick = { refreshKey++ }) {
                                 Text("Refresh")
                             }
                         }
-                        TextButton(
-                            onClick = onOpenIntro,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text("About Intermission")
-                        }
-                        Text(
-                            text = getAppVersionLabel(context),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
                     }
                 }
+
+                todayVideo == null -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "No video scheduled for today yet.",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            OutlinedButton(onClick = { refreshKey++ }) {
+                                Text("Refresh")
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    val video = todayVideo!!
+                    val videoId = extractYouTubeId(video.url)
+                    if (videoId != null) {
+                        YouTubeIframePlayer(videoId = videoId)
+                    }
+
+                    Text(
+                        text = video.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val minutes = video.durationSeconds / 60
+                        val seconds = video.durationSeconds % 60
+                        listOf(
+                            video.creator,
+                            "${minutes}m ${seconds}s"
+                        ).filter { it.isNotBlank() }.forEach { label ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(999.dp)
+                                )
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (video.summary.isNotBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                        ) {
+                            Text(
+                                text = video.summary,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(video.url)))
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(vertical = 12.dp)
+                        ) {
+                            Text("Watch on YouTube")
+                        }
+                        OutlinedButton(
+                            onClick = { refreshKey++ },
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Text("Refresh")
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onOpenIntro) {
+                    Text("About Intermission")
+                }
+                Text(
+                    text = getAppVersionLabel(context),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
