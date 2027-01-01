@@ -160,6 +160,30 @@ data class DailyVideo(
     val url: String
 )
 
+private fun getAppVersionLabel(context: Context): String {
+    return try {
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        val versionName = packageInfo.versionName ?: "?"
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }
+        "v$versionName (build $versionCode)"
+    } catch (_: Exception) {
+        "Build info unavailable"
+    }
+}
+
 class DailyIntermissionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         IntermissionNotifications.ensureChannel(context)
@@ -427,6 +451,8 @@ fun IntroScreen(
     onContinue: () -> Unit,
     onOpenThemePicker: () -> Unit
 ) {
+    val context = LocalContext.current
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -475,6 +501,11 @@ fun IntroScreen(
                 text = "Intermission is a break from endless scrolling and the usual algorithm rabbit holes. Every day, it gives you one hand-picked video worth your time, along with who made it, how long it is, and a quick rundown of what it's about. Watch it, close the app, and come back tomorrow for the next one.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = getAppVersionLabel(context),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }
@@ -567,6 +598,11 @@ fun IntermissionScreen(
                         TextButton(onClick = onOpenIntro) {
                             Text("About Intermission")
                         }
+                        Text(
+                            text = getAppVersionLabel(context),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
                     }
                 }
                 todayVideo == null -> {
@@ -582,6 +618,11 @@ fun IntermissionScreen(
                         TextButton(onClick = onOpenIntro) {
                             Text("About Intermission")
                         }
+                        Text(
+                            text = getAppVersionLabel(context),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
                     }
                 }
                 else -> {
@@ -652,6 +693,12 @@ fun IntermissionScreen(
                         ) {
                             Text("About Intermission")
                         }
+                        Text(
+                            text = getAppVersionLabel(context),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
                     }
                 }
             }
