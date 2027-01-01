@@ -1,6 +1,7 @@
 package com.ferhatozcelik.jetpackcomposetemplate.ui.activitys
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,9 +10,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +33,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -160,6 +170,17 @@ data class DailyVideo(
     val url: String
 )
 
+private fun extractYouTubeId(url: String): String? {
+    val uri = Uri.parse(url)
+    return when {
+        uri.host?.contains("youtu.be") == true -> uri.lastPathSegment
+        uri.getQueryParameter("v") != null -> uri.getQueryParameter("v")
+        uri.pathSegments?.contains("embed") == true -> uri.lastPathSegment
+        uri.pathSegments?.contains("shorts") == true -> uri.lastPathSegment
+        else -> null
+    }
+}
+
 private fun getAppVersionLabel(context: Context): String {
     return try {
         val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -178,7 +199,7 @@ private fun getAppVersionLabel(context: Context): String {
             @Suppress("DEPRECATION")
             packageInfo.versionCode.toLong()
         }
-        "v$versionName (build $versionCode)"
+        "v$versionName (build$versionCode)"
     } catch (_: Exception) {
         "Build info unavailable"
     }
@@ -332,6 +353,95 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun YouTubeIframePlayer(
+    videoId: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val webView = remember(videoId) {
+        WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(AndroidColor.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    val target = url ?: return false
+                    return if (
+                        target.contains("youtube.com/embed/") ||
+                        target.contains("youtube-nocookie.com/embed/")
+                    ) {
+                        false
+                    } else {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                        }
+                        true
+                    }
+                }
+            }
+
+            val embedUrl =
+                "https://www.youtube-nocookie.com/embed/$videoId?playsinline=1&rel=0&modestbranding=1"
+            val html = """
+                <!DOCTYPE html>
+                <html>
+                  <head>
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <style>
+                      html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+                      iframe { width: 100%; height: 100%; border: 0; }
+                    </style>
+                  </head>
+                  <body>
+                    <iframe
+                      src="$embedUrl"
+                      title="YouTube video player"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerpolicy="strict-origin-when-cross-origin"
+                      allowfullscreen>
+                    </iframe>
+                  </body>
+                </html>
+            """.trimIndent()
+
+            loadDataWithBaseURL(
+                "https://www.youtube-nocookie.com",
+                html,
+                "text/html",
+                "utf-8",
+                null
+            )
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.clearHistory()
+            webView.removeAllViews()
+            webView.destroy()
+        }
+    }
+
+    AndroidView(
+        factory = { webView },
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+    )
+}
+
 @Composable
 private fun ThemePickerDialog(
     currentTheme: AppTheme,
@@ -368,340 +478,3 @@ private fun ThemePickerDialog(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(theme.scheme.primary)
-                                    .border(
-                                        width = 1.dp,
-                                        color = theme.scheme.background,
-                                        shape = CircleShape
-                                    )
-                            )
-                            Text(
-                                text = theme.label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
-                        if (isSelected) {
-                            Text(
-                                text = "Active",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
-@Composable
-private fun IntermissionHeader(
-    subtitle: String? = null,
-    onOpenThemePicker: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.mipmap.ic_launcher),
-                contentDescription = "Intermission logo",
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-            )
-            Column {
-                Text(
-                    text = "Intermission",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-        TextButton(onClick = onOpenThemePicker) {
-            Text("Theme")
-        }
-    }
-}
-
-@Composable
-fun IntroScreen(
-    onContinue: () -> Unit,
-    onOpenThemePicker: () -> Unit
-) {
-    val context = LocalContext.current
-
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                IntermissionHeader(
-                    subtitle = "One video a day",
-                    onOpenThemePicker = onOpenThemePicker,
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                )
-            }
-        },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                ) {
-                    Button(
-                        onClick = onContinue,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("See today's video")
-                    }
-                }
-            }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = "Welcome to Intermission.",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Intermission is a break from endless scrolling and the usual algorithm rabbit holes. Every day, it gives you one hand-picked video worth your time, along with who made it, how long it is, and a quick rundown of what it's about. Watch it, close the app, and come back tomorrow for the next one.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = getAppVersionLabel(context),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-        }
-    }
-}
-
-@Composable
-fun IntermissionScreen(
-    onOpenIntro: () -> Unit,
-    onOpenThemePicker: () -> Unit
-) {
-    val context = LocalContext.current
-    var refreshKey by remember { mutableIntStateOf(0) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var todayVideo by remember { mutableStateOf<DailyVideo?>(null) }
-
-    LaunchedEffect(refreshKey) {
-        isLoading = true
-        errorMessage = null
-        try {
-            val video = withContext(Dispatchers.IO) {
-                val rawJson = URL(SCHEDULE_URL).readText()
-                val root = JSONObject(rawJson)
-                val entries = root.getJSONArray("entries")
-                val today = LocalDate.now(ZoneId.of("Europe/London")).toString()
-
-                var found: DailyVideo? = null
-                for (i in 0 until entries.length()) {
-                    val obj = entries.getJSONObject(i)
-                    if (obj.optString("date") == today) {
-                        found = DailyVideo(
-                            date = obj.getString("date"),
-                            title = obj.getString("title"),
-                            creator = obj.getString("creator"),
-                            durationSeconds = obj.getInt("duration_seconds"),
-                            summary = obj.getString("summary"),
-                            url = obj.getString("url")
-                        )
-                        break
-                    }
-                }
-                found
-            }
-            todayVideo = video
-        } catch (e: Exception) {
-            errorMessage = "Could not load today's video: ${e.message}"
-        } finally {
-            isLoading = false
-        }
-    }
-
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                IntermissionHeader(
-                    subtitle = todayVideo?.date,
-                    onOpenThemePicker = onOpenThemePicker,
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                )
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-        ) {
-            when {
-                isLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                errorMessage != null -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = errorMessage!!,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        OutlinedButton(onClick = { refreshKey++ }) {
-                            Text("Refresh")
-                        }
-                        TextButton(onClick = onOpenIntro) {
-                            Text("About Intermission")
-                        }
-                        Text(
-                            text = getAppVersionLabel(context),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-                todayVideo == null -> {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("No video scheduled for today yet.")
-                        OutlinedButton(onClick = { refreshKey++ }) {
-                            Text("Refresh")
-                        }
-                        TextButton(onClick = onOpenIntro) {
-                            Text("About Intermission")
-                        }
-                        Text(
-                            text = getAppVersionLabel(context),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-                else -> {
-                    val video = todayVideo!!
-                    val minutes = video.durationSeconds / 60
-                    val seconds = video.durationSeconds % 60
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = video.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${video.creator} • ${minutes}m ${seconds}s",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = video.summary,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url))
-                                context.startActivity(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Watch on YouTube")
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Today's Intermission: ${video.title} by ${video.creator} - ${video.url}"
-                                        )
-                                    }
-                                    context.startActivity(
-                                        Intent.createChooser(shareIntent, "Share today's video")
-                                    )
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Share")
-                            }
-                            OutlinedButton(
-                                onClick = { refreshKey++ },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Refresh")
-                            }
-                        }
-                        TextButton(
-                            onClick = onOpenIntro,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text("About Intermission")
-                        }
-                        Text(
-                            text = getAppVersionLabel(context),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
