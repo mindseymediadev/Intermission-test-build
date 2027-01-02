@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -92,6 +94,7 @@ private const val DONATION_URL = "https://ko-fi.com/intermissionapp"
 private const val PREFS_NAME = "intermission_prefs"
 private const val KEY_HAS_SEEN_INTRO = "has_seen_intro"
 private const val KEY_SELECTED_THEME = "selected_theme"
+private const val KEY_WATCHED_VIDEOS = "watched_videos"
 
 private const val CHANNEL_ID = "intermission_daily_channel"
 private const val NOTIFICATION_ID = 1001
@@ -239,6 +242,26 @@ private fun extractYouTubeId(url: String): String? {
     }
 }
 
+private fun videoTrackingKey(video: DailyVideo): String {
+    return extractYouTubeId(video.url)
+        ?: video.url.trim().ifEmpty { video.date }
+}
+
+private fun loadWatchedVideos(context: Context): Set<String> {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    return prefs.getStringSet(KEY_WATCHED_VIDEOS, emptySet())?.toSet() ?: emptySet()
+}
+
+private fun toggleWatchedVideo(context: Context, current: Set<String>, key: String): Set<String> {
+    val updated = current.toMutableSet()
+    if (!updated.add(key)) {
+        updated.remove(key)
+    }
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().putStringSet(KEY_WATCHED_VIDEOS, updated).apply()
+    return updated
+}
+
 private fun getAppVersionLabel(context: Context): String {
     return try {
         val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -299,7 +322,6 @@ class DailyIntermissionReceiver : BroadcastReceiver() {
         IntermissionNotifications.scheduleDailySixPm(context)
     }
 }
-
 private object IntermissionNotifications {
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -519,7 +541,12 @@ private fun ThemePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text("Theme") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 AppTheme.entries.forEach { theme ->
                     val isSelected = theme == currentTheme
                     Row(
@@ -579,10 +606,10 @@ private fun ThemePickerDialog(
         }
     )
 }
-
 @Composable
 private fun IntermissionHeader(
     subtitle: String? = null,
+    watchedCount: Int? = null,
     onOpenThemePicker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -608,9 +635,13 @@ private fun IntermissionHeader(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                if (subtitle != null) {
+                val subtitleText = listOfNotNull(
+                    subtitle,
+                    watchedCount?.let { "Watched: $it" }
+                ).joinToString(" • ")
+                if (subtitleText.isNotEmpty()) {
                     Text(
-                        text = subtitle,
+                        text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -722,6 +753,7 @@ private fun IntermissionScreen(
     val context = LocalContext.current
     val zone = remember { ZoneId.of("Europe/London") }
 
+    var watchedIds by remember { mutableStateOf(loadWatchedVideos(context)) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -792,6 +824,7 @@ private fun IntermissionScreen(
         ) {
             IntermissionHeader(
                 subtitle = LocalDate.now(zone).toString(),
+                watchedCount = watchedIds.size,
                 onOpenThemePicker = onOpenThemePicker
             )
 
@@ -859,6 +892,9 @@ private fun IntermissionScreen(
                 else -> {
                     val video = todayVideo!!
                     val videoId = extractYouTubeId(video.url)
+                    val trackingKey = videoTrackingKey(video)
+                    val isWatched = trackingKey in watchedIds
+
                     if (videoId != null) {
                         YouTubeIframePlayer(videoId = videoId)
                     }
@@ -915,6 +951,16 @@ private fun IntermissionScreen(
                         }
                     }
 
+                    OutlinedButton(
+                        onClick = {
+                            watchedIds = toggleWatchedVideo(context, watchedIds, trackingKey)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 12.dp)
+                    ) {
+                        Text(if (isWatched) "Watched" else "Mark as Watched")
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -931,22 +977,22 @@ private fun IntermissionScreen(
                             Text("Watch on YouTube")
                         }
                         OutlinedButton(
-    onClick = {
-        runCatching {
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, video.title)
-                putExtra(Intent.EXTRA_TEXT, "${video.title} — ${video.url}")
-            }
-            context.startActivity(
-                Intent.createChooser(shareIntent, "Share Intermission")
-            )
-        }
-    },
-    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-) {
-    Text("Share")
-}
+                            onClick = {
+                                runCatching {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, video.title)
+                                        putExtra(Intent.EXTRA_TEXT, "${video.title} — ${video.url}")
+                                    }
+                                    context.startActivity(
+                                        Intent.createChooser(shareIntent, "Share Intermission")
+                                    )
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Text("Share")
+                        }
                         OutlinedButton(
                             onClick = { refreshKey++ },
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -977,4 +1023,5 @@ private fun IntermissionScreen(
             }
         }
     }
+}
 }
