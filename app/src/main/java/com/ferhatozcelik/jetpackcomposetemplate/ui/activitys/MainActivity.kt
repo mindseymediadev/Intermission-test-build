@@ -572,6 +572,7 @@ private fun IntroScreen(
     onOpenThemePicker: () -> Unit
 ) {
     val context = LocalContext.current
+    var showSupportDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
@@ -590,54 +591,22 @@ private fun IntroScreen(
             )
 
             Text(
-                text = "One thoughtful video a day, delivered at 6:00 PM UK time.",
+                text = "One thoughtful video a day.",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold
             )
 
             Text(
-                text = "No feeds, no autoplay queues, and no recommendation loops—just a quiet room to sit down with something worth finishing.",
+                text = "No feeds, no autoplay queues, and no recommendation loops. Just a single video worth finishing.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(16.dp)
-                    )
+            OutlinedButton(
+                onClick = { showSupportDialog = true },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Support Intermission",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "I built Intermission to share thoughtful videos free from endless scrolling and the usual algorithm. Good knowledge shouldn't sit behind a paywall, and I don't want to clutter the app with adverts. If you enjoy using it and want to help keep the lights on, donations are genuinely appreciated.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DONATION_URL))
-                                context.startActivity(intent)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Support on Ko-fi")
-                    }
-                }
+                Text("Support Intermission")
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -648,6 +617,45 @@ private fun IntroScreen(
             ) {
                 Text("Enter Intermission")
             }
+
+            Text(
+                text = getAppVersionLabel(context),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    if (showSupportDialog) {
+        AlertDialog(
+            onDismissRequest = { showSupportDialog = false },
+            title = { Text("Support Intermission") },
+            text = {
+                Text(
+                    "I built Intermission to share thoughtful videos free from endless scrolling and the usual algorithm. Good knowledge shouldn't sit behind a paywall, and I don't want to clutter the app with adverts. If you enjoy using it and want to help keep the lights on, donations are genuinely appreciated."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DONATION_URL))
+                            context.startActivity(intent)
+                        }
+                        showSupportDialog = false
+                    }
+                ) {
+                    Text("Support on Ko-fi")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSupportDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}
 
             Text(
                 text = getAppVersionLabel(context),
