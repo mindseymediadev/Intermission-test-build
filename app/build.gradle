@@ -21,7 +21,7 @@ android {
         applicationId "com.ferhatozcelik.jetpackcomposetemplate"
         minSdk appMinSdkVersion
         targetSdk appTargetSdkVersion
-        versionCode 20
+        versionCode 21
         versionName "1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -95,6 +95,9 @@ dependencies {
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
 
+    // Preferences DataStore
+    implementation "androidx.datastore:datastore-preferences:1.3.0"
+
     // Coroutines
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
@@ -117,7 +120,6 @@ dependencies {
     // Lifecycle-aware Compose state collection
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
-
 
     // Glide
     implementation(libs.glide)
