@@ -105,11 +105,7 @@ enum class AppTheme(
     val label: String,
     val scheme: ColorScheme
 ) {
-    enum class AppTheme(
-    val id: String,
-    val label: String,
-    val scheme: ColorScheme
-) {
+ 
     WARM_PROJECTION(
         id = "warm_projection",
         label = "Warm Projection",
