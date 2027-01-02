@@ -875,6 +875,23 @@ private fun IntermissionScreen(
                             Text("Watch on YouTube")
                         }
                         OutlinedButton(
+    onClick = {
+        runCatching {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, video.title)
+                putExtra(Intent.EXTRA_TEXT, "${video.title} — ${video.url}")
+            }
+            context.startActivity(
+                Intent.createChooser(shareIntent, "Share Intermission")
+            )
+        }
+    },
+    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+) {
+    Text("Share")
+}
+                        OutlinedButton(
                             onClick = { refreshKey++ },
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                         ) {
