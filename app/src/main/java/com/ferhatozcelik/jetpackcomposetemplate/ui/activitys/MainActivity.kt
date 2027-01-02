@@ -102,6 +102,11 @@ enum class AppTheme(
     val label: String,
     val scheme: ColorScheme
 ) {
+    enum class AppTheme(
+    val id: String,
+    val label: String,
+    val scheme: ColorScheme
+) {
     WARM_PROJECTION(
         id = "warm_projection",
         label = "Warm Projection",
@@ -152,6 +157,58 @@ enum class AppTheme(
             onBackground = Color(0xFFEDF3EF),
             onSurface = Color(0xFFEDF3EF),
             onSurfaceVariant = Color(0xFF92A49A)
+        )
+    ),
+    CINEMA_CRIMSON(
+        id = "cinema_crimson",
+        label = "Cinema Crimson",
+        scheme = darkColorScheme(
+            primary = Color(0xFFE50914),
+            onPrimary = Color(0xFFFFFFFF),
+            background = Color(0xFF0D0D0F),
+            surface = Color(0xFF16161A),
+            onBackground = Color(0xFFF3F3F5),
+            onSurface = Color(0xFFF3F3F5),
+            onSurfaceVariant = Color(0xFF9E9EA8)
+        )
+    ),
+    ESPRESSO(
+        id = "espresso",
+        label = "Espresso",
+        scheme = darkColorScheme(
+            primary = Color(0xFFD4A373),
+            onPrimary = Color(0xFF140F0C),
+            background = Color(0xFF140F0C),
+            surface = Color(0xFF211914),
+            onBackground = Color(0xFFF5ECE3),
+            onSurface = Color(0xFFF5ECE3),
+            onSurfaceVariant = Color(0xFFAE9C8F)
+        )
+    ),
+    DUSK_VIOLET(
+        id = "dusk_violet",
+        label = "Dusk Violet",
+        scheme = darkColorScheme(
+            primary = Color(0xFFB388EB),
+            onPrimary = Color(0xFF12101C),
+            background = Color(0xFF12101C),
+            surface = Color(0xFF1D192B),
+            onBackground = Color(0xFFECE8F7),
+            onSurface = Color(0xFFECE8F7),
+            onSurfaceVariant = Color(0xFF9E96B5)
+        )
+    ),
+    PARCHMENT(
+        id = "parchment",
+        label = "Parchment",
+        scheme = lightColorScheme(
+            primary = Color(0xFF6B4F3B),
+            onPrimary = Color(0xFFF6F1E7),
+            background = Color(0xFFF6F1E7),
+            surface = Color(0xFFECE4D5),
+            onBackground = Color(0xFF231D18),
+            onSurface = Color(0xFF231D18),
+            onSurfaceVariant = Color(0xFF6B5F54)
         )
     );
 
