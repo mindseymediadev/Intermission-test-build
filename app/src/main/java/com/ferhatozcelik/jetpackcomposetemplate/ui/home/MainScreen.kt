@@ -80,9 +80,12 @@ fun MainScreen(
                         .weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(state.items) { item ->
-                        val itemKey = item.toString()
-                        val isWatched = itemKey in watchedIds
+                    items(
+                        items = state.items,
+                        key = { item -> item.title ?: item.description ?: item.hashCode() }
+                    ) { item ->
+                        val itemKey = item.title?.trim().orEmpty()
+                        val isWatched = itemKey.isNotEmpty() && itemKey in watchedIds
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -90,11 +93,12 @@ fun MainScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = itemKey,
+                                text = item.title ?: "Untitled",
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1
                             )
                             OutlinedButton(
+                                enabled = itemKey.isNotEmpty(),
                                 onClick = {
                                     scope.launch {
                                         watchedStore.toggleWatched(itemKey)
