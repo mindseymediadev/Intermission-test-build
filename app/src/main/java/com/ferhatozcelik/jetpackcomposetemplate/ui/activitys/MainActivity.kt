@@ -1019,5 +1019,3 @@ private fun IntermissionScreen(
             }
         }
     }
-}
-}
