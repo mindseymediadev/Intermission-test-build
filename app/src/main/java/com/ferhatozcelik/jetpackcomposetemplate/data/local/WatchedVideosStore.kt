@@ -1,4 +1,4 @@
-package com.ferhatozcelik.jetpackcomposetemplate.data
+package com.ferhatozcelik.jetpackcomposetemplate.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
