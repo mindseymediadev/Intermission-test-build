@@ -657,15 +657,6 @@ private fun IntroScreen(
     }
 }
 
-            Text(
-                text = getAppVersionLabel(context),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
 @Composable
 private fun IntermissionScreen(
     onOpenIntro: () -> Unit,
